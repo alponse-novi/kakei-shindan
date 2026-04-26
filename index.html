@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家計診断ツール</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #17171a;
+    --surface2: #1e1e22;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f0;
+    --text2: #999;
+    --text3: #555;
+    --accent: #7fffb2;
+    --accent-dim: rgba(127,255,178,0.12);
+    --warn: #ffb347;
+    --warn-dim: rgba(255,179,71,0.12);
+    --danger: #ff6b6b;
+    --danger-dim: rgba(255,107,107,0.12);
+    --blue: #64b5f6;
+    --blue-dim: rgba(100,181,246,0.12);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+    opacity: 0.7;
+  }
+
+  h1 {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.4rem;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  /* ===== カード ===== */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--border2); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+
+  .card-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .icon-income { background: var(--accent-dim); }
+  .icon-expense { background: var(--blue-dim); }
+  .icon-saving { background: var(--warn-dim); }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text2);
+    letter-spacing: 0.05em;
+  }
+
+  /* ===== フォーム ===== */
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media(max-width:500px){ .field-grid { grid-template-columns: 1fr; } }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  label {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.05em;
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  input[type=number], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    padding: 10px 48px 10px 14px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+    -moz-appearance: textfield;
+  }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  input[type=number]:focus, select:focus {
+    border-color: var(--accent);
+    background: rgba(127,255,178,0.04);
+  }
+  select { padding-right: 14px; cursor: pointer; }
+
+  .unit {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--text3);
+    pointer-events: none;
+  }
+
+  /* ===== ボタン ===== */
+  .btn {
+    width: 100%;
+    background: var(--accent);
+    color: #050a07;
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    margin-top: 0.5rem;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-reset {
+    background: transparent;
+    color: var(--text3);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 400;
+    padding: 10px;
+    margin-top: 8px;
+    letter-spacing: 0.02em;
+  }
+  .btn-reset:hover { color: var(--text2); border-color: var(--border2); }
+
+  /* ===== 結果エリア ===== */
+  #result { display: none; }
+
+  .result-header {
+    text-align: center;
+    padding: 1.75rem 1rem 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .verdict {
+    font-size: clamp(1.5rem, 5vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.3rem;
+  }
+  .verdict.ok { color: var(--accent); }
+  .verdict.warn { color: var(--warn); }
+  .verdict.ng { color: var(--danger); }
+
+  .verdict-sub {
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  /* メーター */
+  .meter-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .meter-title {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+  }
+
+  .meter-bar-bg {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 100px;
+    overflow: hidden;
+    margin-bottom: 0.6rem;
+  }
+
+  .meter-bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 0.8s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  .meter-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* 数字サマリー */
+  .nums-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 1.25rem;
+  }
+  @media(max-width:460px){ .nums-grid { grid-template-columns: 1fr 1fr; } }
+
+  .num-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 0.875rem;
+    text-align: center;
+  }
+
+  .num-label { font-size: 10px; color: var(--text3); letter-spacing: 0.05em; margin-bottom: 4px; }
+  .num-val { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; }
+  .num-unit { font-size: 11px; color: var(--text3); margin-left: 2px; }
+
+  /* 項目別診断 */
+  .items-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .item-row:last-child { border-bottom: none; }
+
+  .item-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .item-name { font-size: 13px; }
+  .item-amount { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text2); white-space: nowrap; }
+
+  .tag {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 100px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tag-ok { background: var(--accent-dim); color: var(--accent); }
+  .tag-warn { background: var(--warn-dim); color: var(--warn); }
+  .tag-ng { background: var(--danger-dim); color: var(--danger); }
+  .tag-na { background: rgba(255,255,255,0.06); color: var(--text3); }
+
+  /* アドバイス */
+  .advice-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .advice-title {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+  }
+
+  .advice-item {
+    display: flex;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text2);
+  }
+  .advice-item:last-child { border-bottom: none; }
+  .advice-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-top: 7px;
+    flex-shrink: 0;
+  }
+
+  /* 比較バー */
+  .compare-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .compare-row {
+    margin-bottom: 1rem;
+  }
+  .compare-row:last-child { margin-bottom: 0; }
+
+  .compare-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text2);
+    margin-bottom: 6px;
+  }
+
+  .footnote {
+    font-size: 11px;
+    color: var(--text3);
+    text-align: center;
+    margin-top: 1.5rem;
+    line-height: 1.7;
+  }
+
+  /* アニメーション */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.5s ease forwards; }
+  .delay-1 { animation-delay: 0.1s; opacity: 0; }
+  .delay-2 { animation-delay: 0.2s; opacity: 0; }
+  .delay-3 { animation-delay: 0.3s; opacity: 0; }
+  .delay-4 { animation-delay: 0.4s; opacity: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">HOUSEHOLD DIAGNOSIS</div>
+  <h1>家計診断ツール</h1>
+  <p class="subtitle">数字を入れるだけで、今の家計の状態を判定します</p>
+</header>
+
+<!-- 入力フォーム -->
+<div id="form-area">
+
+  <!-- 収入 -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon icon-income">💴</div>
+      <div class="card-title">収入</div>
+    </div>
+    <div class="field-grid">
+      <div class="field">
+        <label>世帯年収（税込）</label>
+        <div class="input-wrap">
+          <input type="number" id="income" placeholder="600" min="0" max="99999">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>家族構成</label>
+        <select id="family">
+          <option value="single">単身</option>
+          <option value="couple">夫婦のみ</option>
+          <option value="child1" selected>夫婦＋子1人</option>
+          <option value="child2">夫婦＋子2人</option>
+          <option value="child3">夫婦＋子3人以上</option>
+          <option value="single_parent1">ひとり親＋子1人</option>
+          <option value="single_parent2">ひとり親＋子2人以上</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>地域</label>
+        <select id="region">
+          <option value="hokkaido" selected>北海道</option>
+          <option value="metro">首都圏・大都市</option>
+          <option value="other">その他地方</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>車の台数</label>
+        <select id="cars">
+          <option value="0">0台</option>
+          <option value="1" selected>1台</option>
+          <option value="2">2台</option>
+          <option value="3">3台以上</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 毎月の支出 -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon icon-expense">📊</div>
+      <div class="card-title">毎月の支出（月額・万円）</div>
+    </div>
+    <div class="field-grid">
+      <div class="field">
+        <label>住居費（家賃 or ローン）</label>
+        <div class="input-wrap">
+          <input type="number" id="housing" placeholder="8" min="0">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>食費</label>
+        <div class="input-wrap">
+          <input type="number" id="food" placeholder="6" min="0">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>光熱費・水道</label>
+        <div class="input-wrap">
+          <input type="number" id="utility" placeholder="2.5" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>通信費（スマホ・ネット）</label>
+        <div class="input-wrap">
+          <input type="number" id="comms" placeholder="1.5" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>車関連（ガソリン・保険等）</label>
+        <div class="input-wrap">
+          <input type="number" id="car_cost" placeholder="2" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>教育費・習い事</label>
+        <div class="input-wrap">
+          <input type="number" id="edu" placeholder="2" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>保険料（生命・医療等）</label>
+        <div class="input-wrap">
+          <input type="number" id="insurance" placeholder="2" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>その他（娯楽・外食・雑費）</label>
+        <div class="input-wrap">
+          <input type="number" id="misc" placeholder="3" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 貯蓄・資産 -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon icon-saving">💰</div>
+      <div class="card-title">貯蓄・資産</div>
+    </div>
+    <div class="field-grid">
+      <div class="field">
+        <label>毎月の貯蓄額</label>
+        <div class="input-wrap">
+          <input type="number" id="saving" placeholder="3" min="0" step="0.1">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>現在の総貯蓄・資産（目安）</label>
+        <div class="input-wrap">
+          <input type="number" id="total_asset" placeholder="200" min="0">
+          <span class="unit">万円</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" onclick="diagnose()">診断する</button>
+</div>
+
+<!-- 結果 -->
+<div id="result">
+  <div class="result-header fade-up">
+    <div class="verdict" id="verdict-text"></div>
+    <div class="verdict-sub" id="verdict-sub"></div>
+  </div>
+
+  <!-- 貯蓄率メーター -->
+  <div class="meter-wrap fade-up delay-1">
+    <div class="meter-title">SAVINGS RATE  貯蓄率</div>
+    <div class="meter-bar-bg">
+      <div class="meter-bar-fill" id="meter-fill" style="width:0%;"></div>
+    </div>
+    <div class="meter-labels">
+      <span>0%</span>
+      <span id="meter-pct" style="color:var(--text);">—</span>
+      <span>30%+</span>
+    </div>
+  </div>
+
+  <!-- 数字サマリー -->
+  <div class="nums-grid fade-up delay-1">
+    <div class="num-card">
+      <div class="num-label">手取り月収</div>
+      <div class="num-val" id="n-takehome">—</div>
+      <span class="num-unit">万円</span>
+    </div>
+    <div class="num-card">
+      <div class="num-label">月支出合計</div>
+      <div class="num-val" id="n-expense">—</div>
+      <span class="num-unit">万円</span>
+    </div>
+    <div class="num-card">
+      <div class="num-label">月余剰</div>
+      <div class="num-val" id="n-surplus">—</div>
+      <span class="num-unit">万円</span>
+    </div>
+    <div class="num-card">
+      <div class="num-label">固定費率</div>
+      <div class="num-val" id="n-fixed">—</div>
+      <span class="num-unit">%</span>
+    </div>
+    <div class="num-card">
+      <div class="num-label">資産</div>
+      <div class="num-val" id="n-asset">—</div>
+      <span class="num-unit">万円</span>
+    </div>
+    <div class="num-card">
+      <div class="num-label">全国比較</div>
+      <div class="num-val" id="n-rank" style="font-size:14px;">—</div>
+    </div>
+  </div>
+
+  <!-- 項目別判定 -->
+  <div class="items-card fade-up delay-2">
+    <div style="font-size:11px;color:var(--text3);letter-spacing:.1em;margin-bottom:1rem;">BREAKDOWN  項目別診断</div>
+    <div id="item-rows"></div>
+  </div>
+
+  <!-- 全国中央値比較 -->
+  <div class="compare-section fade-up delay-3">
+    <div style="font-size:11px;color:var(--text3);letter-spacing:.1em;margin-bottom:1rem;">BENCHMARK  全国・北海道中央値との比較</div>
+    <div id="compare-rows"></div>
+  </div>
+
+  <!-- アドバイス -->
+  <div class="advice-card fade-up delay-4">
+    <div class="advice-title">ADVICE  診断コメント</div>
+    <div id="advice-rows"></div>
+  </div>
+
+  <button class="btn btn-reset" onclick="reset()">入力し直す</button>
+
+  <p class="footnote">
+    ※ 手取りは年収から約20〜25%（税・社会保険料）を控除して算出。<br>
+    ※ 全国・北海道中央値は厚労省「国民生活基礎調査」2024年版（2023年所得）。<br>
+    ※ あくまで目安です。個別の税務・財務相談はFP等の専門家にご確認ください。
+  </p>
+</div>
+
+</div>
+
+<script>
+// ===== 基準値定義 =====
+const BENCHMARKS = {
+  housing: {
+    single:       { ok: 6,   warn: 9 },
+    couple:       { ok: 8,   warn: 12 },
+    child1:       { ok: 9,   warn: 14 },
+    child2:       { ok: 10,  warn: 15 },
+    child3:       { ok: 11,  warn: 16 },
+    single_parent1:{ ok: 7,  warn: 11 },
+    single_parent2:{ ok: 8,  warn: 13 },
+  },
+  food: {
+    single:       { ok: 3,   warn: 5 },
+    couple:       { ok: 5,   warn: 8 },
+    child1:       { ok: 6,   warn: 9 },
+    child2:       { ok: 7,   warn: 11 },
+    child3:       { ok: 9,   warn: 13 },
+    single_parent1:{ ok: 4,  warn: 7 },
+    single_parent2:{ ok: 6,  warn: 9 },
+  },
+  utility_hk:  { ok: 2.5, warn: 3.5 },  // 北海道（光熱費高め）
+  utility_oth: { ok: 1.8, warn: 2.8 },
+  comms:       { ok: 1.5, warn: 2.5 },
+  insurance:   { ok: 2.5, warn: 4 },
+  edu: {
+    single:       { ok: 0, warn: 0 },
+    couple:       { ok: 0, warn: 0 },
+    child1:       { ok: 3, warn: 6 },
+    child2:       { ok: 5, warn: 9 },
+    child3:       { ok: 7, warn: 12 },
+    single_parent1:{ ok: 2, warn: 5 },
+    single_parent2:{ ok: 4, warn: 8 },
+  },
+};
+
+// 子育て世帯 所得中央値（全国・北海道推計）
+const MEDIANS = {
+  single:        { nat: 410, hk: 350 },
+  couple:        { nat: 560, hk: 476 },
+  child1:        { nat: 650, hk: 553 },
+  child2:        { nat: 712, hk: 605 },
+  child3:        { nat: 712, hk: 605 },
+  single_parent1:{ nat: 340, hk: 289 },
+  single_parent2:{ nat: 310, hk: 264 },
+};
+
+// 保有資産の目安（手取り年収の何倍か）
+function assetScore(asset, takeHomeYear) {
+  const ratio = asset / takeHomeYear;
+  if (ratio >= 3) return 'ok';
+  if (ratio >= 1) return 'warn';
+  return 'ng';
+}
+
+function f(n) { return n.toFixed(1); }
+
+function diagnose() {
+  const income     = parseFloat(document.getElementById('income').value)     || 0;
+  const family     = document.getElementById('family').value;
+  const region     = document.getElementById('region').value;
+  const cars       = parseInt(document.getElementById('cars').value)         || 0;
+  const housing    = parseFloat(document.getElementById('housing').value)    || 0;
+  const food       = parseFloat(document.getElementById('food').value)       || 0;
+  const utility    = parseFloat(document.getElementById('utility').value)    || 0;
+  const comms      = parseFloat(document.getElementById('comms').value)      || 0;
+  const car_cost   = parseFloat(document.getElementById('car_cost').value)   || 0;
+  const edu        = parseFloat(document.getElementById('edu').value)        || 0;
+  const insurance  = parseFloat(document.getElementById('insurance').value)  || 0;
+  const misc       = parseFloat(document.getElementById('misc').value)       || 0;
+  const saving     = parseFloat(document.getElementById('saving').value)     || 0;
+  const total_asset= parseFloat(document.getElementById('total_asset').value)|| 0;
+
+  if (!income) { alert('世帯年収を入力してください'); return; }
+
+  // 手取り計算（年収に応じて控除率変動）
+  let deduct = 0.22;
+  if (income >= 800) deduct = 0.27;
+  if (income >= 1200) deduct = 0.30;
+  const takeHomeYear  = income * (1 - deduct);
+  const takeHomeMon   = takeHomeYear / 12;
+
+  // 総支出
+  const totalExp = housing + food + utility + comms + car_cost + edu + insurance + misc;
+
+  // 固定費（住居・車・保険・通信）
+  const fixedExp = housing + car_cost + insurance + comms;
+  const fixedRate = takeHomeMon > 0 ? (fixedExp / takeHomeMon * 100) : 0;
+
+  // 月余剰
+  const surplus = takeHomeMon - totalExp;
+  const savingRate = takeHomeMon > 0 ? (saving / takeHomeMon * 100) : 0;
+
+  // ===== 総合判定 =====
+  let verdict, verdictSub, verdictClass;
+  if (savingRate >= 20 && surplus >= 0) {
+    verdict = '余裕あり'; verdictClass = 'ok';
+    verdictSub = '貯蓄率が十分で、生活に選択肢があります';
+  } else if (savingRate >= 10 && surplus >= 0) {
+    verdict = '標準的'; verdictClass = 'ok';
+    verdictSub = '平均的な水準です。もう少し貯蓄を増やせると安心';
+  } else if (savingRate >= 5 || surplus >= 0) {
+    verdict = '要チェック'; verdictClass = 'warn';
+    verdictSub = '特定の項目を見直すと余裕が生まれます';
+  } else {
+    verdict = '要見直し'; verdictClass = 'ng';
+    verdictSub = '支出が手取りを上回っている可能性があります';
+  }
+
+  document.getElementById('verdict-text').textContent = verdict;
+  document.getElementById('verdict-text').className   = `verdict ${verdictClass}`;
+  document.getElementById('verdict-sub').textContent  = verdictSub;
+
+  // メーター
+  const meterPct = Math.min(savingRate, 30);
+  const meterColor = savingRate >= 20 ? 'var(--accent)' : savingRate >= 10 ? 'var(--warn)' : 'var(--danger)';
+  setTimeout(() => {
+    document.getElementById('meter-fill').style.width = (meterPct / 30 * 100) + '%';
+    document.getElementById('meter-fill').style.background = meterColor;
+  }, 100);
+  document.getElementById('meter-pct').textContent = f(savingRate) + '%';
+  document.getElementById('meter-pct').style.color = meterColor;
+
+  // 数字サマリー
+  document.getElementById('n-takehome').textContent = f(takeHomeMon);
+  document.getElementById('n-expense').textContent  = f(totalExp);
+
+  const surplusEl = document.getElementById('n-surplus');
+  surplusEl.textContent = f(surplus);
+  surplusEl.style.color = surplus >= 0 ? 'var(--accent)' : 'var(--danger)';
+
+  document.getElementById('n-fixed').textContent = f(fixedRate);
+  document.getElementById('n-asset').textContent = total_asset;
+
+  // 全国比較順位感
+  const med = MEDIANS[family] || MEDIANS['child1'];
+  const refMed = region === 'hokkaido' ? med.hk : med.nat;
+  let rankText;
+  if (income >= refMed * 1.3) rankText = '上位層';
+  else if (income >= refMed * 1.1) rankText = 'やや上';
+  else if (income >= refMed * 0.9) rankText = '中央付近';
+  else if (income >= refMed * 0.7) rankText = 'やや下';
+  else rankText = '下位層';
+  document.getElementById('n-rank').textContent = rankText;
+
+  // ===== 項目別判定 =====
+  const bm = BENCHMARKS;
+  const famBm = (obj) => obj[family] || obj['child1'];
+  const utilBm = region === 'hokkaido' ? bm.utility_hk : bm.utility_oth;
+
+  function tagOf(val, ok, warn) {
+    if (!val) return {cls:'tag-na', txt:'未入力'};
+    if (val <= ok)   return {cls:'tag-ok',   txt:'適正'};
+    if (val <= warn) return {cls:'tag-warn',  txt:'やや多め'};
+    return               {cls:'tag-ng',   txt:'削減推奨'};
+  }
+
+  // 車関連：台数に応じた目安
+  const carOk   = cars === 0 ? 0 : cars === 1 ? 2 : 3.5;
+  const carWarn = cars === 0 ? 0 : cars === 1 ? 3.5 : 6;
+  const carBase = cars === 0 && car_cost > 0 ? {cls:'tag-warn', txt:'台数0でも費用あり？'} : tagOf(car_cost, carOk, carWarn);
+
+  const items = [
+    { name: '住居費', val: housing,   tag: tagOf(housing,   famBm(bm.housing).ok,  famBm(bm.housing).warn) },
+    { name: '食費',   val: food,      tag: tagOf(food,      famBm(bm.food).ok,     famBm(bm.food).warn) },
+    { name: '光熱費', val: utility,   tag: tagOf(utility,   utilBm.ok,             utilBm.warn) },
+    { name: '通信費', val: comms,     tag: tagOf(comms,     bm.comms.ok,           bm.comms.warn) },
+    { name: '車関連', val: car_cost,  tag: carBase },
+    { name: '教育費', val: edu,       tag: tagOf(edu,       famBm(bm.edu).ok,      famBm(bm.edu).warn) },
+    { name: '保険料', val: insurance, tag: tagOf(insurance, bm.insurance.ok,       bm.insurance.warn) },
+    { name: 'その他', val: misc,      tag: takeHomeMon > 0 ? tagOf(misc, takeHomeMon * 0.15, takeHomeMon * 0.25) : {cls:'tag-na',txt:'—'} },
+    { name: '貯蓄',   val: saving,    tag: savingRate >= 20 ? {cls:'tag-ok', txt:'十分'} : savingRate >= 10 ? {cls:'tag-warn', txt:'もう少し'} : {cls:'tag-ng', txt:'増やしたい'} },
+  ];
+
+  let rowsHtml = '';
+  items.forEach(it => {
+    rowsHtml += `<div class="item-row">
+      <div class="item-left">
+        <span class="item-name">${it.name}</span>
+      </div>
+      <span class="item-amount">${it.val ? f(it.val) + '万円/月' : '—'}</span>
+      <span class="tag ${it.tag.cls}">${it.tag.txt}</span>
+    </div>`;
+  });
+  document.getElementById('item-rows').innerHTML = rowsHtml;
+
+  // ===== 全国比較 =====
+  const natMed = med.nat;
+  const hkMed  = med.hk;
+  const pctNat = Math.min(income / natMed * 100, 150);
+  const pctHk  = Math.min(income / hkMed  * 100, 150);
+
+  function barColor(pct) {
+    if (pct >= 110) return 'var(--accent)';
+    if (pct >= 90)  return 'var(--warn)';
+    return 'var(--danger)';
+  }
+
+  document.getElementById('compare-rows').innerHTML = `
+    <div class="compare-row">
+      <div class="compare-head">
+        <span>全国・中央値 ${natMed}万円</span>
+        <span style="color:${barColor(pctNat)}">${income}万円（${(income/natMed*100).toFixed(0)}%）</span>
+      </div>
+      <div class="meter-bar-bg"><div class="meter-bar-fill" style="width:${Math.min(pctNat/1.5,100)}%;background:${barColor(pctNat)};"></div></div>
+    </div>
+    <div class="compare-row">
+      <div class="compare-head">
+        <span>北海道推計・中央値 ${hkMed}万円</span>
+        <span style="color:${barColor(pctHk)}">${income}万円（${(income/hkMed*100).toFixed(0)}%）</span>
+      </div>
+      <div class="meter-bar-bg"><div class="meter-bar-fill" style="width:${Math.min(pctHk/1.5,100)}%;background:${barColor(pctHk)};"></div></div>
+    </div>
+    <p style="font-size:11px;color:var(--text3);margin-top:10px;">家族構成：${document.getElementById('family').options[document.getElementById('family').selectedIndex].text}</p>
+  `;
+
+  // ===== アドバイス生成 =====
+  const advices = [];
+
+  if (surplus < 0) {
+    advices.push({ color:'var(--danger)', text: '毎月の支出が手取りを上回っています。貯蓄を切り崩しているか借金が増えている可能性があります。まず支出全体を洗い直してください。' });
+  }
+
+  if (tagOf(housing, famBm(bm.housing).ok, famBm(bm.housing).warn).cls === 'tag-ng') {
+    advices.push({ color:'var(--danger)', text: `住居費が高めです。手取り月収の25〜30%以内（目安${f(takeHomeMon*0.28)}万円）に収まると理想的です。住み替え・繰上返済の検討を。` });
+  }
+
+  if (tagOf(comms, bm.comms.ok, bm.comms.warn).cls !== 'tag-ok' && comms) {
+    advices.push({ color:'var(--warn)', text: `通信費${f(comms)}万円は削減余地があります。格安SIM（楽天・IIJ等）への切り替えで月3,000〜8,000円程度の節約が見込めます。` });
+  }
+
+  if (tagOf(insurance, bm.insurance.ok, bm.insurance.warn).cls === 'tag-ng' && insurance) {
+    advices.push({ color:'var(--warn)', text: `保険料${f(insurance)}万円は多い水準です。死亡・医療保障の内容を確認し、重複している契約がないか見直す価値があります。` });
+  }
+
+  if (cars >= 2 && tagOf(car_cost, carOk, carWarn).cls === 'tag-ng') {
+    advices.push({ color:'var(--warn)', text: `2台以上の車の維持費が重くなっています。北海道では車は必需品ですが、1台を軽自動車に変えるだけで年間20〜40万円の削減も可能です。` });
+  }
+
+  if (savingRate < 10) {
+    advices.push({ color:'var(--warn)', text: `貯蓄率${f(savingRate)}%は低めです。まず手取りの10%（月${f(takeHomeMon*0.10)}万円）を「先取り貯蓄」として自動引落しに設定することをお勧めします。` });
+  }
+
+  if (savingRate >= 10 && savingRate < 20) {
+    advices.push({ color:'var(--blue)', text: `貯蓄率${f(savingRate)}%は及第点ですが、20%を目指すと5年・10年後の選択肢が大きく広がります。NISA（年120万円枠）の活用が効果的です。` });
+  }
+
+  if (savingRate >= 20) {
+    advices.push({ color:'var(--accent)', text: `貯蓄率${f(savingRate)}%は優秀です。積み立て投資（インデックスファンド等）で資産を増やすフェーズに入れています。` });
+  }
+
+  const assetRatio = total_asset / takeHomeYear;
+  if (total_asset > 0 && assetRatio < 1) {
+    advices.push({ color:'var(--warn)', text: `総資産が手取り年収の1年分を下回っています（緊急予備費の目安：生活費の3〜6か月分＝${f(totalExp*4)}〜${f(totalExp*6)}万円）。まず緊急資金を確保しましょう。` });
+  }
+
+  if (advices.length === 0) {
+    advices.push({ color:'var(--accent)', text: 'すべての項目が適正範囲内です。この状態を維持しながら、資産の増やし方（NISA・iDeCo等）を検討する段階です。' });
+  }
+
+  let advHtml = '';
+  advices.forEach(a => {
+    advHtml += `<div class="advice-item">
+      <div class="advice-dot" style="background:${a.color};"></div>
+      <span>${a.text}</span>
+    </div>`;
+  });
+  document.getElementById('advice-rows').innerHTML = advHtml;
+
+  // 表示
+  document.getElementById('form-area').style.display = 'none';
+  const resultEl = document.getElementById('result');
+  resultEl.style.display = 'block';
+  resultEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+function reset() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('form-area').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
